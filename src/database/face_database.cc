@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <numeric>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -147,33 +149,88 @@ size_t FaceDatabase::TemplateCount() const
     return count;
 }
 
-bool FaceDatabase::AddTemplate(const std::string& name,
-                               const std::vector<float>& embedding,
-                               std::string& error)
+namespace
 {
-    if (name.empty() || embedding.size() != feature_dim_)
-    {
-        error = "invalid name or embedding";
-        return false;
-    }
+const float kMinIdentitySimilarity = 0.50f;
+const float kDuplicateSimilarity = 0.95f;
 
-    for (size_t i = 0; i < persons_.size(); ++i)
+using Embedding = std::vector<float>;
+
+// MobileFaceNet 输出已经过 L2 归一化。
+float Similarity(const Embedding& a, const Embedding& b)
+{
+    return std::inner_product(a.begin(), a.end(), b.begin(), 0.0f);
+}
+
+size_t RedundantIndex(const std::vector<Embedding>& templates)
+{
+    std::vector<float> sums(templates.size(), 0.0f);
+    float highest = -2.0f;
+    size_t a = 0, b = 1;
+    for (size_t i = 0; i < templates.size(); ++i)
     {
-        if (persons_[i].name == name)
+        for (size_t j = i + 1; j < templates.size(); ++j)
         {
-            FacePerson& person = persons_[i];
-            if (person.embeddings.size() >= kMaxTemplatesPerPerson)
-                person.embeddings.erase(person.embeddings.begin());
-            person.embeddings.push_back(embedding);
-            return true;
+            const float score = Similarity(templates[i], templates[j]);
+            sums[i] += score;
+            sums[j] += score;
+            if (score > highest)
+            {
+                highest = score;
+                a = i;
+                b = j;
+            }
         }
+    }
+    // 最相似的一对中，淘汰平均相似度更高的模板，平局保留较早的模板。
+    return sums[a] > sums[b] ? a : b;
+}
+}
+
+RegisterResult FaceDatabase::AddTemplate(const std::string& name,
+                                         const std::vector<float>& embedding)
+{
+    if (name.empty() || feature_dim_ == 0)
+        return RegisterResult::DATABASE_ERROR;
+    if (embedding.size() != feature_dim_)
+        return RegisterResult::INVALID_FEATURE;
+    const float norm_squared = Similarity(embedding, embedding);
+    if (!std::isfinite(norm_squared) || std::fabs(norm_squared - 1.0f) > 1e-4f)
+        return RegisterResult::INVALID_FEATURE;
+
+    for (FacePerson& person : persons_)
+    {
+        if (person.name != name)
+            continue;
+
+        auto& templates = person.embeddings;
+        float best = -1.0f;
+        for (const Embedding& old : templates)
+            best = std::max(best, Similarity(old, embedding));
+        if (best < kMinIdentitySimilarity)
+            return RegisterResult::IDENTITY_MISMATCH;
+        if (best > kDuplicateSimilarity)
+            return RegisterResult::DUPLICATE;
+
+        templates.push_back(embedding);
+        if (templates.size() > kMaxTemplatesPerPerson)
+        {
+            const size_t index = RedundantIndex(templates);
+            if (index == templates.size() - 1)
+            {
+                templates.pop_back();
+                return RegisterResult::NOT_RETAINED;
+            }
+            templates.erase(templates.begin() + index);
+        }
+        return RegisterResult::SUCCESS;
     }
 
     FacePerson person;
     person.name = name;
     person.embeddings.push_back(embedding);
     persons_.push_back(person);
-    return true;
+    return RegisterResult::SUCCESS;
 }
 
 bool FaceDatabase::Save(const std::string& path, std::string& error)

@@ -20,6 +20,16 @@ enum FaceDatabaseLoadStatus
     FACE_DB_INCOMPATIBLE
 };
 
+enum class RegisterResult
+{
+    SUCCESS,
+    IDENTITY_MISMATCH,
+    DUPLICATE,
+    NOT_RETAINED,
+    INVALID_FEATURE,
+    DATABASE_ERROR
+};
+
 class FaceDatabase
 {
 public:
@@ -51,14 +61,9 @@ public:
                                const std::string& model_id,
                                std::string& error);
 
-    /// @brief 添加一个人的多张人脸特征模板
-    /// @param name 人员姓名
-    /// @param embedding 人脸特征向量
-    /// @param error 失败时写入错误信息
-    /// @return 添加成功返回 true，失败返回 false
-    bool AddTemplate(const std::string& name,
-                     const std::vector<float>& embedding,
-                     std::string& error);
+    /// @brief 添加已归一化的人脸模板，拒绝时保留原有记录
+    RegisterResult AddTemplate(const std::string& name,
+                               const std::vector<float>& embedding);
 
     /// @brief 重置数据库并设置模型标识
     /// @param model_id 模型标识

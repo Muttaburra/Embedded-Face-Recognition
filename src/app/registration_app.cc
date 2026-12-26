@@ -350,10 +350,35 @@ private:
             std::string name;
             if (!ReadName(name))
                 break;
-            if (!database_.AddTemplate(name, embedding, error))
+            const RegisterResult result = database_.AddTemplate(name, embedding);
+            if (result != RegisterResult::SUCCESS)
             {
-                printf("Failed to add template: %s\n", error.c_str());
-                break;
+                const char* reason = "Invalid feature";
+                status_line = "Press Enter to capture again";
+                if (result == RegisterResult::IDENTITY_MISMATCH)
+                {
+                    reason = "Identity mismatch";
+                    status_line = "Check name and press Enter";
+                }
+                else if (result == RegisterResult::DUPLICATE ||
+                         result == RegisterResult::NOT_RETAINED)
+                {
+                    reason = result == RegisterResult::DUPLICATE
+                        ? "Duplicate face" : "Template not retained";
+                    status_line = "Change angle and press Enter";
+                }
+                else if (result == RegisterResult::DATABASE_ERROR)
+                {
+                    reason = "Database error";
+                    status_line = "Check database and name";
+                }
+                printf("%s. %s\n", reason, status_line.c_str());
+                OverlayRenderer::DrawStatus(
+                    *framebuffer_, display_, reason, status_line, &font_renderer_);
+                sleep(1);
+                if (result == RegisterResult::DATABASE_ERROR)
+                    return 1;
+                continue;
             }
             if (!database_.Save(database_path_, error))
             {
