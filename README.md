@@ -117,3 +117,19 @@ chmod +x face_register face_recog
 ## 数据与第三方资源
 
 仅使用经授权的样本。照片、标注结果、人脸特征库 `face_db.bin` 及其备份应留在本地。图片转成 C 数组后仍可还原，提交前请检查暂存区。模型、字体、音频及第三方二进制库未随仓库分发，使用前请核对各自的许可和平台兼容性。
+
+数据库以二进制明文保存姓名和人脸特征。请通过 `FACE_DB_PATH` 指向仅运行用户可访问的目录中的文件，设置 `umask 077`，并同样保护已有数据库、备份和损坏副本。公开问题反馈时请使用合成数据，移除姓名、照片、向量及设备信息。当前流程没有活体检测，请勿将识别结果作为高风险操作的唯一凭据。
+
+## 许可与致谢
+
+原创部分采用 [MIT 许可](LICENSE)。Rockchip 示例代码和 RetinaFace 先验框表适用 [Apache-2.0 许可](LICENSES/Apache-2.0.txt)。RKNN Toolkit2 另有 [SDK 许可](https://github.com/airockchip/rknn-toolkit2/blob/2c723177a94fac65cbc036d722907ddbc91980cf/LICENSE)。详见[第三方声明](THIRD_PARTY_NOTICES.md)和[模型来源与校验](docs/models.md)。
+
+| 项目 | 用途 |
+| --- | --- |
+| [RKNN Toolkit2](https://github.com/airockchip/rknn-toolkit2) | RKNN 转换工具和板端运行环境 |
+| [RKNN Model Zoo](https://github.com/airockchip/rknn_model_zoo) | RetinaFace 先验框表及部署示例 |
+| [OpenCV](https://opencv.org/) | 图像处理与人脸对齐 |
+| [FreeType](https://freetype.org/) | 字体渲染 |
+| [libjpeg-turbo](https://libjpeg-turbo.org/) | JPEG 解码 |
+
+不连接开发板也可以运行[主机核心测试](docs/environment.md#主机核心测试)。

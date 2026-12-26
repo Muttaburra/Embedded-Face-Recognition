@@ -30,3 +30,25 @@ arm-rockchip830-linux-uclibcgnueabihf-g++ --version
 使用匹配 uClibc 的 Linux 固件，检查 /dev/fb0、UVC 摄像头 /dev/video*、/sys/class/leds/work/ 和 /usr/bin/madplay。LED 控制需要对应节点的写权限。检测和识别还需匹配的 NPU 驱动与 RKNN Runtime。单独运行检测测试时将模型复制到程序当前目录，并确保动态加载器可以找到 librknnmrt.so。
 
 先执行 make -C tests/led 和 make -C tests/framebuffer 即可测试不依赖 OpenCV 的两个模块。编译集成程序时在根目录执行 make，再执行 make install。若更换工具链或 ABI，先 make clean 并同时替换依赖库。
+
+## 主机核心测试
+
+在 Ubuntu 主机的项目根目录运行以下命令。只需要 C++11 编译器，测试使用合成向量，在独立临时目录内读写测试库，无需模型、摄像头或 NPU。
+
+```sh
+(
+    set -eu
+    work=$(mktemp -d)
+    g++ -std=c++11 -O2 -Wall -Wextra -Isrc tools/test_face_core.cc \
+        src/database/face_database.cc src/face/face_matcher.cc \
+        src/face/face_tracker.cc src/common/utf8_text.cc \
+        src/audio/recognition_audio_policy.cc -o "$work/core"
+    cd "$work"
+    ./core
+    rm ./core
+    cd /
+    rmdir "$work"
+)
+```
+
+成功时输出 `face core tests passed`。覆盖姓名校验、拒绝重复和身份不符的模板、数据库读写与损坏检测、匹配、跟踪及语音策略。模型文件的校验值和平台标记见[模型说明](models.md)。

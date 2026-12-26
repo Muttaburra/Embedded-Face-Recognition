@@ -26,11 +26,19 @@ int main()
     std::vector<float> zhang_embedding(128, 0.f);
     zhang_embedding[2] = 1.f;
     std::string error;
-    if (!database.AddTemplate("Alice", alice_embedding, error) ||
-        !database.AddTemplate("Bob", bob_embedding, error) ||
-        !database.AddTemplate("张三", zhang_embedding, error))
+    if (database.AddTemplate("Alice", alice_embedding) != RegisterResult::SUCCESS ||
+        database.AddTemplate("Bob", bob_embedding) != RegisterResult::SUCCESS ||
+        database.AddTemplate("张三", zhang_embedding) != RegisterResult::SUCCESS)
     {
-        printf("add template failed: %s\n", error.c_str());
+        puts("add template failed");
+        return 1;
+    }
+
+    if (database.AddTemplate("Alice", alice_embedding) != RegisterResult::DUPLICATE ||
+        database.AddTemplate("Alice", bob_embedding) != RegisterResult::IDENTITY_MISMATCH ||
+        database.TemplateCount() != 3)
+    {
+        puts("enrollment rejection failed");
         return 1;
     }
 
@@ -44,7 +52,16 @@ int main()
     if (Utf8Text::ValidateName(too_long, error))
         return 1;
 
-    const char* path = "/tmp/luckfox_face_core_test.bin";
+    // Run in a fresh temporary directory as shown in docs/environment.md.
+    const char* path = "luckfox_face_core_test.bin";
+    for (const char* suffix : {"", ".bak", ".tmp"})
+    {
+        if (std::ifstream((std::string(path) + suffix).c_str()).good())
+        {
+            puts("test database already exists, use an empty directory");
+            return 1;
+        }
+    }
     if (!database.Save(path, error))
     {
         printf("save failed: %s\n", error.c_str());
